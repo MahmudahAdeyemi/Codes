@@ -1,0 +1,99 @@
+public async Task<VerseResposeModel> GetVersesByChapter(int chapterNo)
+{
+    var user = _httpContextAccessor.HttpContext?.User;
+    var userId = user?.FindFirstValue(ClaimTypes.NameIdentifier);
+    string cacheKey = $"VersesByChapter_{chapterNo}";
+    var reciters = await GetReciters();
+    var selectedItems = new List<SelectListItem>();
+    foreach (var item in reciters.Data)
+    {
+        var selected = new SelectListItem()
+        {
+            Value = item.Id.ToString(),
+            Text = item.Name
+        };
+        selectedItems.Add(selected);
+    }
+    if (_memoryCache.TryGetValue(cacheKey, out List<VerseDTO> verseDTOs))
+    {
+        return new VerseResposeModel()
+        {
+            Data = verseDTOs,
+            BookmarkedVerseKeys = await _bookmarkedVersesRepository.GetAllBookmarkedVersesAsync(userId),
+            TotalPages = ((int)(verseDTOs.Count()) / 10) + 1,
+            ChapterNo= chapterNo,
+            Reciters = selectedItems,
+            Message = "Sucessfully returned",
+            Status = true
+
+        };
+    }
+    
+    var chapters = await GetAllChaptersAsync();
+    var chapter = chapters.Data.First(x => x.Id == chapterNo);
+    verseDTOs = new List<VerseDTO>();
+    
+    for (int i = chapter.StartPage; i <= chapter.EndPage; i++)
+    {
+        var url = $"https://apis.quran.foundation/content/api/v4/verses/by_page/{i}?words=1";
+        _httpClient.DefaultRequestHeaders.Clear();
+        var key = await GetKeyAsync();
+        _httpClient.DefaultRequestHeaders.Add("x-client-id", clientId);
+        _httpClient.DefaultRequestHeaders.Add("x-auth-token", key);
+        var response = await _httpClient.GetAsync(url);
+
+        if (response.IsSuccessStatusCode)
+        {
+            string json = await response.Content.ReadAsStringAsync();
+            var VersesReturned = JsonSerializer.Deserialize<ListOfVerses>(json);
+            int count = 0;
+            foreach (var item in VersesReturned.Verses)
+            {
+                count ++;
+                List<string> verses = new List<string>();
+                List<string> meanings = new List<string>();
+                VerseDTO dto = new VerseDTO();
+
+                foreach (var item1 in item.Words)
+                {
+                    verses.Add(item1.Transliteration.Text);
+                    meanings.Add(item1.Translation.Translation);
+
+                }
+                var tafsirurl = $"https://apis.quran.foundation/content/api/v4/tafsirs/169/by_ayah/{item.VerseKey}";
+                var tafsirResponse = await _httpClient.GetAsync(tafsirurl);
+                if (tafsirResponse.IsSuccessStatusCode)
+                {
+                    string tafsirjson = await tafsirResponse.Content.ReadAsStringAsync();
+                    var tafsir = JsonSerializer.Deserialize<GetTafsir>(tafsirjson);
+                    dto.Tafsir = tafsir.Tafsir.Text;
+                }
+                dto.Id = count;
+                dto.Verse = string.Join(' ', verses);
+                dto.Meaning = string.Join(' ', meanings);
+                dto.VerseId = item.Id;
+                dto.VerseKey = item.VerseKey;
+                verseDTOs.Add(dto);
+            }
+        }
+
+    }
+    var cacheOptions = new MemoryCacheEntryOptions()
+        .SetSlidingExpiration(TimeSpan.FromMinutes(60))
+        .SetAbsoluteExpiration(TimeSpan.FromHours(3))
+        .SetPriority(CacheItemPriority.Normal);
+    _memoryCache.Set(cacheKey, verseDTOs, cacheOptions);
+
+    return new VerseResposeModel()
+    {
+        Data = verseDTOs,
+        BookmarkedVerseKeys = await _bookmarkedVersesRepository.GetAllBookmarkedVersesAsync(userId),
+        TotalPages = ((int)(verseDTOs.Count()) / 10) + 1,
+        ChapterNo = chapterNo,
+        Reciters = selectedItems,
+        Message = "Sucessfully returned",
+        Status = true
+
+    };
+}
+        

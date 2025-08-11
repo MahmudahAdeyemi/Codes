@@ -1,0 +1,51 @@
+/* h1{
+    color:burlywood;
+    font-family: 'Courier New';
+    font-size: 40px;
+    font-weight: 100;
+
+}
+p{
+    color: blue;
+    text-align: center;
+    text-decoration: dashed;
+}
+.textred{
+    color: red;
+    
+}
+.underline{
+    text-decoration: underline;
+    font-size: larger;
+}
+#mainheading{
+    font-size: 100;
+    color: aquamarine;
+    font-family: "Playwrite AU QLD", cursive;
+}
+div{
+    width: 400;
+    height: 300;
+    /* background-image: url("./Image.jpg");
+    background-repeat: no-repeat; */
+/* }
+h1,p,#mainheading,.underline{
+    color: blue;
+} */ 
+section~ p{
+    color: red;
+}
+h1:hover{
+    font-size: large;
+    color: green;
+}
+a:visited
+{
+    color: pink;
+}
+a:link{
+    color: green;
+}
+p :first-child{
+    color: purple;
+}
